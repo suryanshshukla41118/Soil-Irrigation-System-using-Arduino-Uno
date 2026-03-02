@@ -1,0 +1,70 @@
+#include <LiquidCrystal_I2C.h>
+
+LiquidCrystal_I2C lcd(0x27, 16, 2);
+
+int relayPin = 2;
+int moisturePin = A0;
+
+int pumpState = 0;   // 0 = OFF, 1 = ON
+
+// Hysteresis limits
+int dryValue = 950;   // Pump ON above this
+int wetValue = 850;   // Pump OFF below this
+
+void setup() {
+  Serial.begin(9600);
+  
+  lcd.init();
+  lcd.backlight();
+  lcd.clear();
+
+  pinMode(relayPin, OUTPUT);
+  digitalWrite(relayPin, HIGH);  // Pump OFF initially (active LOW relay)
+
+  lcd.setCursor(0, 0);
+  lcd.print("IRRIGATION");
+  lcd.setCursor(0, 1);
+  lcd.print("SYSTEM IS ON");
+  delay(3000);
+  lcd.clear();
+}
+
+void loop() {
+
+  int value = analogRead(moisturePin);
+  Serial.println(value);
+
+  // --------- Hysteresis Control ---------
+
+  if (value > dryValue && pumpState == 0) {
+    digitalWrite(relayPin, LOW);   // Pump ON
+    pumpState = 1;
+  }
+
+  if (value < wetValue && pumpState == 1) {
+    digitalWrite(relayPin, HIGH);  // Pump OFF
+    pumpState = 0;
+  }
+
+  // --------- Display Section ---------
+
+  lcd.setCursor(0, 0);
+  if (pumpState == 1) {
+    lcd.print("Pump: ON  ");
+  } else {
+    lcd.print("Pump: OFF ");
+  }
+
+  lcd.setCursor(0, 1);
+  if (value < 300) {
+    lcd.print("Moisture: HIGH ");
+  } 
+  else if (value >= 300 && value <= 950) {
+    lcd.print("Moisture: MID  ");
+  } 
+  else {
+    lcd.print("Moisture: LOW  ");
+  }
+
+  delay(2000);   // 2 sec delay to protect relay
+}
